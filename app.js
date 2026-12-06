@@ -120,6 +120,7 @@ function formatCurrency(value) {
 
 async function renderDashboard(user) {
   app.innerHTML = dashboardMarkup(user);
+  let activeSection = 'dashboard';
   document.querySelector('#logout').addEventListener('click', async () => {
     try { await logout(); }
     catch (e) { showMessage('Erro ao sair', errorText(e.message)); }
@@ -140,6 +141,7 @@ async function renderDashboard(user) {
         return;
       }
 
+      activeSection = 'customers';
       document.querySelectorAll('.nav-item[data-section]').forEach(item => item.classList.remove('active'));
       button.classList.add('active');
       document.querySelector('.topbar h1').textContent = 'Clientes';
@@ -157,6 +159,7 @@ async function renderDashboard(user) {
 
   try {
     const data = await loadDashboard(user.uid);
+    if (activeSection !== 'dashboard') return;
     const metric = (label, value, icon, note = 'Dados atualizados do Firestore') => `
       <article class="metric-card">
         <div class="metric-top"><span>${label}</span><span class="metric-icon">${icon}</span></div>
@@ -176,6 +179,7 @@ async function renderDashboard(user) {
         ${metric('Produtos', data.productCount, '◇', 'No catálogo')}
         ${metric('Estoque baixo', data.lowStockCount, '!', 'Produtos no limite de alerta')}
         ${metric('Vendas no período', formatCurrency(data.totalSales), '▤', 'Total histórico')}
+        ${metric('Número de peças vendidas', data.piecesSold, '◈', 'Soma das quantidades nas vendas')}
       </div>
       <div class="panel-grid">
         <section class="panel"><h2>Vendas recentes</h2><p class="muted" style="font-size:12px">Últimas vendas encontradas</p>${recentSales}</section>
@@ -183,6 +187,7 @@ async function renderDashboard(user) {
       </div>
       <div class="notice">Cadastro de clientes conectado ao Firestore. Produtos, vendas e relatórios serão implementados nas próximas etapas.</div>`;
   } catch (e) {
+    if (activeSection !== 'dashboard') return;
     console.error('Erro ao carregar o painel:', e);
     document.querySelector('#dashboard-content').innerHTML = `
       <div class="notice">Não foi possível carregar os dados do Firestore. Confira as regras de acesso, a conexão e a configuração do Firebase.<br>
