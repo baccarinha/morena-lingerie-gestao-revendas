@@ -1,6 +1,7 @@
 import { observeSession, login, resetPassword, logout } from './modules/auth.js';
 import { loadDashboard } from './modules/dashboard.js';
 import { renderCustomers } from './modules/customers.js';
+import { renderProducts } from './modules/products.js';
 
 const app = document.querySelector('#app');
 
@@ -136,23 +137,29 @@ async function renderDashboard(user) {
         await renderDashboard(user);
         return;
       }
-      if (section !== 'customers') {
+      if (section !== 'customers' && section !== 'products') {
         showMessage('Módulo em próxima etapa', 'Esta área será implementada e conectada ao Firestore nas próximas etapas.');
         return;
       }
 
-      activeSection = 'customers';
+      activeSection = section;
       document.querySelectorAll('.nav-item[data-section]').forEach(item => item.classList.remove('active'));
       button.classList.add('active');
-      document.querySelector('.topbar h1').textContent = 'Clientes';
-      document.querySelector('.topbar p').textContent = 'Cadastre e acompanhe seus clientes.';
+      document.querySelector('.topbar h1').textContent = section === 'customers' ? 'Clientes' : 'Produtos e estoque';
+      document.querySelector('.topbar p').textContent = section === 'customers'
+        ? 'Cadastre e acompanhe seus clientes.'
+        : 'Gerencie produtos, fotos, estoque e campanhas.';
       document.querySelector('.period-chip').hidden = true;
       document.querySelector('#sidebar').classList.remove('open');
       try {
-        await renderCustomers(user.uid, document.querySelector('#dashboard-content'));
+        if (section === 'customers') {
+          await renderCustomers(user.uid, document.querySelector('#dashboard-content'));
+        } else {
+          await renderProducts(user.uid, document.querySelector('#dashboard-content'));
+        }
       } catch (e) {
-        console.error('Erro ao abrir clientes:', e);
-        showMessage('Erro ao abrir clientes', errorText(e.message));
+        console.error(`Erro ao abrir ${section}:`, e);
+        showMessage('Erro ao abrir a área', errorText(e.message));
       }
     });
   });
@@ -185,7 +192,7 @@ async function renderDashboard(user) {
         <section class="panel"><h2>Vendas recentes</h2><p class="muted" style="font-size:12px">Últimas vendas encontradas</p>${recentSales}</section>
         <section class="panel"><h2>Resumo de comissões</h2><div class="empty-state"><div><strong>${formatCurrency(Math.max(0, data.commissionGenerated - data.commissionReceived))}</strong><br>Comissão pendente registrada</div></div></section>
       </div>
-      <div class="notice">Cadastro de clientes conectado ao Firestore. Produtos, vendas e relatórios serão implementados nas próximas etapas.</div>`;
+      <div class="notice">Clientes e Produtos/Estoque estão conectados ao Firebase. Vendas financeiras, pagamentos e relatórios serão implementados nas próximas etapas.</div>`;
   } catch (e) {
     if (activeSection !== 'dashboard') return;
     console.error('Erro ao carregar o painel:', e);
