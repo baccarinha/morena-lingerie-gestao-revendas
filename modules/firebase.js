@@ -4,12 +4,12 @@ import { getAuth } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-aut
 import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 const firebaseConfig = {
-  apiKey: 'COLE_AQUI_A_API_KEY',
-  authDomain: 'SEU_PROJECT_ID.firebaseapp.com',
-  projectId: 'SEU_PROJECT_ID',
-  storageBucket: 'SEU_PROJECT_ID.appspot.com',
-  messagingSenderId: 'SEU_SENDER_ID',
-  appId: 'SEU_APP_ID'
+  apiKey: "AIzaSyAI2vb_745bx_ptb1NT7MqGrH6Njol8mRE",
+  authDomain: "morena-lingerie-gestao.firebaseapp.com",
+  projectId: "morena-lingerie-gestao",
+  storageBucket: "morena-lingerie-gestao.firebasestorage.app",
+  messagingSenderId: "650398114460",
+  appId: "1:650398114460:web:b36baf3e37f6b0837d4359",
 };
 
 const placeholders = Object.values(firebaseConfig).some(value => String(value).includes('COLE_AQUI') || String(value).includes('SEU_'));
