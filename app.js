@@ -151,7 +151,7 @@ async function renderDashboard(user) {
         await renderDashboard(user);
         return;
       }
-      if (!['customers', 'products', 'sales', 'finance'].includes(section)) {
+      if (!['customers', 'products', 'sales', 'finance', 'reports'].includes(section)) {
         showMessage('Módulo em próxima etapa', 'Esta área será implementada e conectada ao Firestore nas próximas etapas.');
         return;
       }
@@ -159,12 +159,13 @@ async function renderDashboard(user) {
       activeSection = section;
       document.querySelectorAll('.nav-item[data-section]').forEach(item => item.classList.remove('active'));
       button.classList.add('active');
-      const titles = { customers: 'Clientes', products: 'Produtos e estoque', sales: 'Vendas', finance: 'Financeiro' };
+      const titles = { customers: 'Clientes', products: 'Produtos e estoque', sales: 'Vendas', finance: 'Financeiro', reports: 'Relatórios' };
       const subtitles = {
         customers: 'Cadastre e acompanhe seus clientes.',
         products: 'Gerencie produtos, fotos, estoque e campanhas.',
         sales: 'Veja os produtos, clientes, campanhas e valores vendidos.',
-        finance: 'Feche suas campanhas, comissões e movimentações de peças.'
+        finance: 'Feche suas campanhas, comissões e movimentações de peças.',
+        reports: 'Consulte e baixe o histórico por cliente e campanha.'
       };
       document.querySelector('.topbar h1').textContent = titles[section];
       document.querySelector('.topbar p').textContent = subtitles[section];
@@ -186,6 +187,10 @@ async function renderDashboard(user) {
           const { renderSales } = await import('./modules/sales.js');
           if (currentNavigationId !== navigationId) return;
           await renderSales(user.uid, content);
+        } else if (section === 'reports') {
+          const { renderReports } = await import('./modules/reports.js');
+          if (currentNavigationId !== navigationId) return;
+          await renderReports(user.uid, content);
         } else {
           const { renderFinance } = await import('./modules/finance.js');
           if (currentNavigationId !== navigationId) return;
@@ -227,7 +232,7 @@ async function renderDashboard(user) {
         <section class="panel"><h2>Vendas recentes</h2><p class="muted" style="font-size:12px">Últimas vendas encontradas</p>${recentSales}</section>
         <section class="panel"><h2>Resumo de comissões</h2><div class="empty-state"><div><strong>${formatCurrency(Math.max(0, data.commissionGenerated - data.commissionReceived))}</strong><br>Comissão pendente registrada</div></div></section>
       </div>
-      <div class="notice">Clientes e Produtos/Estoque estão conectados ao Firebase. Vendas financeiras, pagamentos e relatórios serão implementados nas próximas etapas.</div>`;
+      <div class="notice">Seus cadastros, vendas, financeiro e relatórios ficam vinculados à sua conta do Firebase.</div>`;
   } catch (e) {
     if (activeSection !== 'dashboard') return;
     console.error('Erro ao carregar o painel:', e);
