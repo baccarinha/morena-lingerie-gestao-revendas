@@ -106,7 +106,8 @@ export async function renderCustomers(uid, container, onBack) {
       button.disabled = true;
       try {
         await deleteDoc(doc(db, `users/${uid}/customers`, customer.id));
-        await loadCustomers();
+        customers = customers.filter(item => item.id !== customer.id);
+        renderList();
       } catch (e) {
         button.disabled = false;
         alert(`Não foi possível excluir o cliente. ${e.message || 'Confira as regras do Firestore.'}`);
@@ -151,14 +152,22 @@ export async function renderCustomers(uid, container, onBack) {
     try {
       if (!data.name) throw new Error('Informe o nome do cliente.');
       if (editingId) {
-        await updateDoc(doc(db, `users/${uid}/customers`, editingId), data);
+        const customerId = editingId;
+        await updateDoc(doc(db, `users/${uid}/customers`, customerId), data);
+        customers = customers.map(customer => customer.id === customerId
+          ? { ...customer, ...data }
+          : customer);
+        customers.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR'));
       } else {
-        await addDoc(customersRef, { ...data, createdAt: serverTimestamp() });
+        const createdAt = serverTimestamp();
+        const newCustomer = await addDoc(customersRef, { ...data, createdAt });
+        customers.push({ id: newCustomer.id, ...data, createdAt });
+        customers.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR'));
       }
       formPanel.hidden = true;
       editingId = null;
       form.reset();
-      await loadCustomers();
+      renderList();
     } catch (e) {
       error.textContent = e.code === 'permission-denied'
         ? 'Acesso negado pelo Firestore. Confira as regras de segurança do banco.'
