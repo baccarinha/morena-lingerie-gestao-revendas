@@ -13,8 +13,39 @@ const money = value => new Intl.NumberFormat('pt-BR', { style: 'currency', curre
 const numeric = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const keyOf = value => String(value || '').trim().toLocaleLowerCase('pt-BR');
 const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-const dateLabel = value => value?.toDate?.().toLocaleDateString('pt-BR') || '—';
 const financeDocId = campaignKey => encodeURIComponent(campaignKey || 'sem-campanha');
+const accountDocId = (campaignKey, customerKey) => encodeURIComponent(`${campaignKey}::${customerKey}`);
+
+function todayKey() {
+  const date = new Date();
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return local.toISOString().slice(0, 10);
+}
+
+function dateKey(value) {
+  if (!value) return '';
+  if (typeof value === 'string') return value.slice(0, 10);
+  if (value?.toDate) {
+    const date = value.toDate();
+    const local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 10);
+  }
+  return '';
+}
+
+function paymentStatus(account, dueDate) {
+  const paidDate = account?.isPaid === false ? '' : dateKey(account?.paidAt);
+  if (paidDate) {
+    if (!dueDate) return { label: 'Pago — prazo não definido', className: 'status-no-deadline' };
+    return paidDate <= dueDate
+      ? { label: 'Pago em dia', className: 'status-paid' }
+      : { label: 'Pago atrasado', className: 'status-late' };
+  }
+  if (!dueDate) return { label: 'Prazo não definido', className: 'status-no-deadline' };
+  return todayKey() <= dueDate
+    ? { label: 'Não pago — dentro do prazo', className: 'status-pending' }
+    : { label: 'Em atraso — não pagou', className: 'status-late' };
+}
 
 export async function renderFinance(uid, container) {
   const base = `users/${uid}`;
@@ -22,12 +53,13 @@ export async function renderFinance(uid, container) {
   const movementsRef = collection(db, `${base}/stock_movements`);
   const productsRef = collection(db, `${base}/products`);
   const financeRef = collection(db, `${base}/campaign_finance`);
+  const accountsRef = collection(db, `${base}/campaign_customer_accounts`);
 
   container.innerHTML = '<div class="panel empty-state">Carregando financeiro...</div>';
 
   try {
-    const [salesSnapshot, movementsSnapshot, productsSnapshot, financeSnapshot] = await Promise.all([
-      getDocs(salesRef), getDocs(movementsRef), getDocs(productsRef), getDocs(financeRef)
+    const [salesSnapshot, movementsSnapshot, productsSnapshot, financeSnapshot, accountsSnapshot] = await Promise.all([
+      getDocs(salesRef), getDocs(movementsRef), getDocs(productsRef), getDocs(financeRef), getDocs(accountsRef)
     ]);
     const sales = salesSnapshot.docs.map(item => ({ id: item.id, ...item.data() }))
       .filter(item => !['cancelled', 'canceled', 'cancelado', 'cancelada'].includes(String(item.status || '').toLowerCase()));
@@ -35,6 +67,7 @@ export async function renderFinance(uid, container) {
     const products = productsSnapshot.docs.map(item => ({ id: item.id, ...item.data() }))
       .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR'));
     const extras = new Map(financeSnapshot.docs.map(item => [keyOf(item.data().campaign), { id: item.id, ...item.data() }]));
+    const accounts = new Map(accountsSnapshot.docs.map(item => [item.id, { id: item.id, ...item.data() }]));
 
     const productOptions = products.length
       ? products.map(product => `<option value="${safe(product.id)}">${safe(product.code || '—')} — ${safe(product.name)}</option>`).join('')
@@ -63,19 +96,38 @@ export async function renderFinance(uid, container) {
     const campaignStats = new Map();
     const getStats = (campaign, label = campaign) => {
       const key = keyOf(campaign) || 'sem-campanha';
-      if (!campaignStats.has(key)) campaignStats.set(key, { key, label: label || 'Sem campanha', sold: 0, returned: 0, losses: 0, grossValue: 0, returnedValue: 0, extra: 0, soldByProduct: new Map(), returnedByProduct: new Map() });
+      if (!campaignStats.has(key)) campaignStats.set(key, {
+        key, label: label || 'Sem campanha', sold: 0, returned: 0, losses: 0,
+        grossValue: 0, returnedValue: 0, extra: 0, soldByProduct: new Map(),
+        returnedByProduct: new Map(), customers: new Map()
+      });
       return campaignStats.get(key);
     };
+
     for (const sale of sales) {
       const row = getStats(sale.campaign, sale.campaign || 'Sem campanha');
-      row.sold += numeric(sale.quantity);
+      const quantity = numeric(sale.quantity);
+      row.sold += quantity;
       row.grossValue += numeric(sale.total);
       const productKey = sale.productId || sale.productCode || sale.productName || 'produto';
       const productSales = row.soldByProduct.get(productKey) || { quantity: 0, value: 0 };
-      productSales.quantity += numeric(sale.quantity);
+      productSales.quantity += quantity;
       productSales.value += numeric(sale.total);
       row.soldByProduct.set(productKey, productSales);
+
+      const customerKey = String(sale.customerId || keyOf(sale.customerName) || 'cliente');
+      const customer = row.customers.get(customerKey) || {
+        key: customerKey,
+        id: sale.customerId || '',
+        name: sale.customerName || 'Cliente',
+        quantity: 0,
+        total: 0
+      };
+      customer.quantity += quantity;
+      customer.total += numeric(sale.total);
+      row.customers.set(customerKey, customer);
     }
+
     for (const movement of movements) {
       const kind = String(movement.type || '').toLowerCase();
       if (!['campaign_return', 'campaign_loss', 'campaign_theft'].includes(kind)) continue;
@@ -89,6 +141,7 @@ export async function renderFinance(uid, container) {
         row.losses += quantity;
       }
     }
+
     for (const row of campaignStats.values()) {
       for (const [productKey, returnQuantity] of row.returnedByProduct) {
         const soldProduct = row.soldByProduct.get(productKey);
@@ -107,6 +160,7 @@ export async function renderFinance(uid, container) {
     const lossesQty = stats.reduce((sum, item) => sum + item.losses, 0);
     const netAmount = stats.reduce((sum, item) => sum + Math.max(0, item.grossValue - item.returnedValue), 0);
     const commissionTotal = stats.reduce((sum, item) => sum + Math.max(0, item.grossValue - item.returnedValue) * COMMISSION_RATE + item.extra, 0);
+
     const table = stats.length ? `<div class="sales-table-wrap"><table class="sales-table finance-table"><thead><tr><th>Campanha</th><th>Peças vendidas</th><th>Perdidas/roubadas</th><th>Retornadas</th><th>Valor líquido</th><th>Comissão 30%</th><th>Extra editável</th><th>Comissão + extra</th></tr></thead><tbody>
       ${stats.map(item => {
         const net = Math.max(0, item.grossValue - item.returnedValue);
@@ -114,6 +168,30 @@ export async function renderFinance(uid, container) {
         return `<tr><td><strong>${safe(item.label)}</strong></td><td>${item.sold}</td><td>${item.losses}</td><td>${item.returned}</td><td>${money(net)}<small>Bruto ${money(item.grossValue)} · devolvido ${money(item.returnedValue)}</small></td><td>${money(commission)}</td><td><div class="finance-extra-control"><span>R$</span><input type="number" min="0" step="0.01" value="${item.extra.toFixed(2)}" aria-label="Valor extra da campanha ${safe(item.label)}" data-extra-campaign="${safe(item.key)}"><button class="button button-subtle" type="button" data-save-extra="${safe(item.key)}">Salvar</button></div></td><td><strong>${money(commission + item.extra)}</strong></td></tr>`;
       }).join('')}
       </tbody></table></div>` : '<div class="empty-state">Ainda não há vendas ou ocorrências de campanha para resumir.</div>';
+
+    const paymentSections = stats.filter(item => item.customers.size).map(item => {
+      const financeRecord = extras.get(item.key);
+      const dueDate = dateKey(financeRecord?.dueDate);
+      const clientRows = [...item.customers.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map(customer => {
+        const id = accountDocId(item.key, customer.key);
+        const account = accounts.get(id);
+        const state = paymentStatus(account, dueDate);
+        const paidDate = account?.isPaid === false ? todayKey() : dateKey(account?.paidAt) || todayKey();
+        return `<tr data-client-account="${safe(id)}">
+          <td><strong>${safe(customer.name)}</strong><small>${customer.quantity} peça(s)</small></td>
+          <td>${money(customer.total)}</td>
+          <td><span class="payment-status ${state.className}">${safe(state.label)}</span></td>
+          <td><input class="payment-date-input" type="date" max="${todayKey()}" value="${safe(paidDate)}" aria-label="Data em que ${safe(customer.name)} pagou"></td>
+          <td><div class="finance-payment-actions"><button class="button button-subtle" type="button" data-save-payment="${safe(id)}">${account?.isPaid ? 'Atualizar pagamento' : 'Registrar pagamento'}</button>${account?.isPaid ? `<button class="button button-danger" type="button" data-clear-payment="${safe(id)}">Desfazer</button>` : ''}</div></td>
+        </tr>`;
+      }).join('');
+      return `<section class="finance-client-campaign panel">
+        <div class="finance-client-heading"><div><h3>${safe(item.label)}</h3><p class="muted">Confira o prazo e a situação de cada cliente nesta campanha.</p></div>
+          <div class="finance-deadline-control"><label>Acertar até <input type="date" value="${safe(dueDate)}" aria-label="Prazo da campanha ${safe(item.label)}" data-due-date="${safe(item.key)}"></label><button class="button button-primary" type="button" data-save-deadline="${safe(item.key)}">Salvar prazo</button></div>
+        </div>
+        <div class="sales-table-wrap"><table class="sales-table finance-payment-table"><thead><tr><th>Cliente</th><th>Valor da compra</th><th>Situação</th><th>Data do pagamento</th><th>Ação</th></tr></thead><tbody>${clientRows}</tbody></table></div>
+      </section>`;
+    }).join('');
 
     report.innerHTML = `
       <div class="sales-summary-grid finance-summary-grid">
@@ -123,11 +201,12 @@ export async function renderFinance(uid, container) {
         <article class="metric-card"><div class="metric-top"><span>Perdidas ou roubadas</span><span class="metric-icon">!</span></div><p class="metric-value">${lossesQty}</p><div class="metric-note">Somadas em todas as campanhas</div></article>
         <article class="metric-card"><div class="metric-top"><span>Retornadas à loja</span><span class="metric-icon">↩</span></div><p class="metric-value">${returnedQty}</p><div class="metric-note">Somadas em todas as campanhas</div></article>
       </div>
-      <section class="panel sales-report-panel"><h2>Fechamento por campanha</h2><p class="muted">O extra é salvo separadamente para cada campanha. A comissão total corresponde a 30% do valor líquido mais esse extra.</p>${table}</section>`;
+      <section class="panel sales-report-panel"><h2>Fechamento por campanha</h2><p class="muted">O extra é salvo separadamente para cada campanha. A comissão total corresponde a 30% do valor líquido mais esse extra.</p>${table}</section>
+      <section class="panel sales-report-panel finance-payment-section"><h2>Prazos e pagamentos por cliente</h2><p class="muted">Defina a data limite de cada campanha e registre a data em que cada cliente pagou. O status é atualizado automaticamente.</p>${paymentSections || '<div class="empty-state">Os clientes com compras registradas aparecerão aqui quando houver vendas por campanha.</div>'}</section>`;
 
     report.querySelectorAll('[data-save-extra]').forEach(button => button.addEventListener('click', async () => {
       const key = button.dataset.saveExtra;
-      const input = report.querySelector(`[data-extra-campaign="${CSS.escape(key)}"]`);
+      const input = button.closest('tr')?.querySelector('[data-extra-campaign]');
       const amount = Number(input?.value);
       if (!Number.isFinite(amount) || amount < 0) {
         input?.focus();
@@ -163,6 +242,86 @@ export async function renderFinance(uid, container) {
         alert(`Não foi possível salvar o valor extra. ${error.message || ''}`);
         button.disabled = false;
         button.textContent = previous;
+      }
+    }));
+
+    report.querySelectorAll('[data-save-deadline]').forEach(button => button.addEventListener('click', async () => {
+      const key = button.dataset.saveDeadline;
+      const input = button.closest('.finance-deadline-control')?.querySelector('[data-due-date]');
+      const row = stats.find(item => item.key === key);
+      button.disabled = true;
+      button.textContent = 'Salvando...';
+      try {
+        await setDoc(doc(db, `${base}/campaign_finance/${financeDocId(key)}`), {
+          campaign: row?.label || key,
+          dueDate: input?.value || '',
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        await renderFinance(uid, container);
+      } catch (error) {
+        console.error('Erro ao salvar o prazo da campanha:', error);
+        alert(`Não foi possível salvar o prazo. ${error.message || ''}`);
+        button.disabled = false;
+        button.textContent = 'Salvar prazo';
+      }
+    }));
+
+    report.querySelectorAll('[data-save-payment]').forEach(button => button.addEventListener('click', async () => {
+      const id = button.dataset.savePayment;
+      const rowElement = button.closest('tr');
+      const dateInput = rowElement?.querySelector('.payment-date-input');
+      const paidAt = dateInput?.value || todayKey();
+      const campaignSection = button.closest('.finance-client-campaign');
+      const campaignName = campaignSection?.querySelector('h3')?.textContent || '';
+      const campaignKey = keyOf(campaignName) || 'sem-campanha';
+      const customer = stats.find(item => item.key === campaignKey)?.customers.get(
+        decodeURIComponent(id).split('::').slice(1).join('::')
+      );
+      const matchedCustomer = customer || [...stats.flatMap(item => [...item.customers.values()])]
+        .find(item => accountDocId(campaignKey, item.key) === id);
+      if (!matchedCustomer) {
+        alert('Não foi possível localizar este cliente. Atualize a tela e tente novamente.');
+        return;
+      }
+      button.disabled = true;
+      button.textContent = 'Salvando...';
+      try {
+        await setDoc(doc(db, `${base}/campaign_customer_accounts/${id}`), {
+          campaign: campaignName,
+          campaignKey,
+          customerId: matchedCustomer.id || '',
+          customerName: matchedCustomer.name,
+          amountDue: matchedCustomer.total,
+          isPaid: true,
+          paidAt,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        await renderFinance(uid, container);
+      } catch (error) {
+        console.error('Erro ao registrar pagamento:', error);
+        alert(`Não foi possível salvar o pagamento. ${error.message || ''}`);
+        button.disabled = false;
+        button.textContent = 'Registrar pagamento';
+      }
+    }));
+
+    report.querySelectorAll('[data-clear-payment]').forEach(button => button.addEventListener('click', async () => {
+      if (!confirm('Deseja desfazer o registro deste pagamento?')) return;
+      const id = button.dataset.clearPayment;
+      button.disabled = true;
+      button.textContent = 'Salvando...';
+      try {
+        await setDoc(doc(db, `${base}/campaign_customer_accounts/${id}`), {
+          isPaid: false,
+          paidAt: '',
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        await renderFinance(uid, container);
+      } catch (error) {
+        console.error('Erro ao desfazer pagamento:', error);
+        alert(`Não foi possível atualizar o pagamento. ${error.message || ''}`);
+        button.disabled = false;
+        button.textContent = 'Desfazer';
       }
     }));
 
