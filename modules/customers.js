@@ -22,7 +22,7 @@ export async function renderCustomers(uid, container, onBack) {
     <div class="customer-toolbar">
       <label class="customer-search">
         <span aria-hidden="true">⌕</span>
-        <input id="customer-search" type="search" placeholder="Buscar por nome, telefone ou WhatsApp" aria-label="Buscar clientes">
+        <input id="customer-search" type="search" placeholder="Buscar por nome ou WhatsApp" aria-label="Buscar clientes">
       </label>
       <button id="customer-add" class="button button-primary" type="button">＋ Adicionar cliente</button>
     </div>
@@ -33,7 +33,6 @@ export async function renderCustomers(uid, container, onBack) {
       </div>
       <form id="customer-form" class="customer-form">
         <label class="field"><span>Nome *</span><input name="name" required maxlength="120" autocomplete="name"></label>
-        <label class="field"><span>Telefone</span><input name="phone" type="tel" maxlength="30" autocomplete="tel"></label>
         <label class="field"><span>WhatsApp</span><input name="whatsapp" type="tel" maxlength="30"></label>
         <label class="field customer-address"><span>Endereço (opcional)</span><input name="address" maxlength="240" autocomplete="street-address"></label>
         <label class="field customer-notes"><span>Observações</span><textarea name="notes" rows="3" maxlength="1000"></textarea></label>
@@ -61,7 +60,7 @@ export async function renderCustomers(uid, container, onBack) {
     container.querySelector('#customer-form-title').textContent = customer ? 'Editar cliente' : 'Novo cliente';
     saveButton.textContent = customer ? 'Salvar alterações' : 'Salvar cliente';
     if (customer) {
-      for (const key of ['name', 'phone', 'whatsapp', 'address', 'notes']) {
+      for (const key of ['name', 'whatsapp', 'address', 'notes']) {
         form.elements[key].value = customer[key] || '';
       }
     }
@@ -73,7 +72,7 @@ export async function renderCustomers(uid, container, onBack) {
   function renderList() {
     const term = search.value.trim().toLocaleLowerCase('pt-BR');
     const shown = customers.filter(customer =>
-      [customer.name, customer.phone, customer.whatsapp].some(value =>
+      [customer.name, customer.whatsapp].some(value =>
         String(value || '').toLocaleLowerCase('pt-BR').includes(term)
       )
     );
@@ -86,7 +85,7 @@ export async function renderCustomers(uid, container, onBack) {
       <article class="customer-row">
         <div class="customer-info">
           <strong>${safe(customer.name)}</strong>
-          <span>${safe(customer.phone || 'Sem telefone')}${customer.whatsapp ? ` · WhatsApp: ${safe(customer.whatsapp)}` : ''}</span>
+          <span>${safe(customer.whatsapp || 'WhatsApp não informado')}</span>
           ${customer.address ? `<small>${safe(customer.address)}</small>` : ''}
           ${customer.notes ? `<small class="customer-notes-text">${safe(customer.notes)}</small>` : ''}
         </div>
@@ -143,7 +142,6 @@ export async function renderCustomers(uid, container, onBack) {
     const values = new FormData(form);
     const data = {
       name: String(values.get('name') || '').trim(),
-      phone: String(values.get('phone') || '').trim(),
       whatsapp: String(values.get('whatsapp') || '').trim(),
       address: String(values.get('address') || '').trim(),
       notes: String(values.get('notes') || '').trim(),
