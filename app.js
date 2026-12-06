@@ -3,6 +3,7 @@ import { loadDashboard } from './modules/dashboard.js';
 import { renderCustomers } from './modules/customers.js';
 import { renderProducts } from './modules/products.js';
 import { renderSales } from './modules/sales.js';
+import { renderFinance } from './modules/finance.js';
 
 const app = document.querySelector('#app');
 
@@ -138,7 +139,7 @@ async function renderDashboard(user) {
         await renderDashboard(user);
         return;
       }
-      if (!['customers', 'products', 'sales'].includes(section)) {
+      if (!['customers', 'products', 'sales', 'finance'].includes(section)) {
         showMessage('Módulo em próxima etapa', 'Esta área será implementada e conectada ao Firestore nas próximas etapas.');
         return;
       }
@@ -146,11 +147,12 @@ async function renderDashboard(user) {
       activeSection = section;
       document.querySelectorAll('.nav-item[data-section]').forEach(item => item.classList.remove('active'));
       button.classList.add('active');
-      const titles = { customers: 'Clientes', products: 'Produtos e estoque', sales: 'Vendas' };
+      const titles = { customers: 'Clientes', products: 'Produtos e estoque', sales: 'Vendas', finance: 'Financeiro' };
       const subtitles = {
         customers: 'Cadastre e acompanhe seus clientes.',
         products: 'Gerencie produtos, fotos, estoque e campanhas.',
-        sales: 'Veja os produtos, clientes, campanhas e valores vendidos.'
+        sales: 'Veja os produtos, clientes, campanhas e valores vendidos.',
+        finance: 'Feche suas campanhas, comissões e movimentações de peças.'
       };
       document.querySelector('.topbar h1').textContent = titles[section];
       document.querySelector('.topbar p').textContent = subtitles[section];
@@ -161,8 +163,10 @@ async function renderDashboard(user) {
           await renderCustomers(user.uid, document.querySelector('#dashboard-content'));
         } else if (section === 'products') {
           await renderProducts(user.uid, document.querySelector('#dashboard-content'));
-        } else {
+        } else if (section === 'sales') {
           await renderSales(user.uid, document.querySelector('#dashboard-content'));
+        } else {
+          await renderFinance(user.uid, document.querySelector('#dashboard-content'));
         }
       } catch (e) {
         console.error(`Erro ao abrir ${section}:`, e);
