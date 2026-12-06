@@ -2,6 +2,7 @@ import { observeSession, login, resetPassword, logout } from './modules/auth.js'
 import { loadDashboard } from './modules/dashboard.js';
 import { renderCustomers } from './modules/customers.js';
 import { renderProducts } from './modules/products.js';
+import { renderSales } from './modules/sales.js';
 
 const app = document.querySelector('#app');
 
@@ -137,7 +138,7 @@ async function renderDashboard(user) {
         await renderDashboard(user);
         return;
       }
-      if (section !== 'customers' && section !== 'products') {
+      if (!['customers', 'products', 'sales'].includes(section)) {
         showMessage('Módulo em próxima etapa', 'Esta área será implementada e conectada ao Firestore nas próximas etapas.');
         return;
       }
@@ -145,17 +146,23 @@ async function renderDashboard(user) {
       activeSection = section;
       document.querySelectorAll('.nav-item[data-section]').forEach(item => item.classList.remove('active'));
       button.classList.add('active');
-      document.querySelector('.topbar h1').textContent = section === 'customers' ? 'Clientes' : 'Produtos e estoque';
-      document.querySelector('.topbar p').textContent = section === 'customers'
-        ? 'Cadastre e acompanhe seus clientes.'
-        : 'Gerencie produtos, fotos, estoque e campanhas.';
+      const titles = { customers: 'Clientes', products: 'Produtos e estoque', sales: 'Vendas' };
+      const subtitles = {
+        customers: 'Cadastre e acompanhe seus clientes.',
+        products: 'Gerencie produtos, fotos, estoque e campanhas.',
+        sales: 'Veja os produtos, clientes, campanhas e valores vendidos.'
+      };
+      document.querySelector('.topbar h1').textContent = titles[section];
+      document.querySelector('.topbar p').textContent = subtitles[section];
       document.querySelector('.period-chip').hidden = true;
       document.querySelector('#sidebar').classList.remove('open');
       try {
         if (section === 'customers') {
           await renderCustomers(user.uid, document.querySelector('#dashboard-content'));
-        } else {
+        } else if (section === 'products') {
           await renderProducts(user.uid, document.querySelector('#dashboard-content'));
+        } else {
+          await renderSales(user.uid, document.querySelector('#dashboard-content'));
         }
       } catch (e) {
         console.error(`Erro ao abrir ${section}:`, e);
