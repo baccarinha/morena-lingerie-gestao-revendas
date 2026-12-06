@@ -1167,3 +1167,134 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Financeiro por campanha */
+.finance-intro h2,
+.finance-entry-panel h2,
+.finance-report-panel h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.finance-intro p,
+.finance-entry-panel .product-panel-heading p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.finance-entry-panel .product-panel-heading {
+  align-items: flex-start;
+}
+
+.finance-movement-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: end;
+  gap: 0 14px;
+  margin-top: 10px;
+}
+
+.finance-movement-form .field {
+  min-width: 0;
+}
+
+.finance-movement-form input,
+.finance-movement-form select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #e9dce4;
+  border-radius: 10px;
+  outline: none;
+  background: var(--white);
+  color: #463743;
+}
+
+.finance-movement-form input:focus,
+.finance-movement-form select:focus,
+.finance-extra-control input:focus {
+  border-color: var(--pink);
+  box-shadow: 0 0 0 3px #d98ab02a;
+}
+
+.finance-movement-form .error-text {
+  grid-column: 1 / -1;
+  margin: 0 0 10px;
+}
+
+.finance-movement-form > button {
+  justify-self: start;
+  margin-bottom: 16px;
+}
+
+.finance-summary-grid {
+  margin-top: 16px;
+}
+
+.finance-table th,
+.finance-table td {
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.finance-table td small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.finance-extra-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.finance-extra-control > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.finance-extra-control input {
+  width: 100px;
+  min-width: 84px;
+  height: 38px;
+  padding: 0 8px;
+  border: 1px solid #e9dce4;
+  border-radius: 9px;
+  outline: none;
+  color: #463743;
+}
+
+.finance-extra-control .button {
+  padding: 9px 10px;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .finance-movement-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .finance-movement-form {
+    grid-template-columns: 1fr;
+  }
+
+  .finance-movement-form > button {
+    margin-bottom: 6px;
+  }
+
+  .finance-summary-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 380px) {
+  .finance-summary-grid {
+    grid-template-columns: 1fr;
+  }
+}
