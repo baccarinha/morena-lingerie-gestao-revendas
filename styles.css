@@ -1314,3 +1314,131 @@ button {
 .connection-status[hidden] {
   display: none;
 }
+
+
+/* Prazos de campanha e situação de pagamento dos clientes */
+.finance-payment-section > p {
+  margin: 6px 0 16px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.finance-client-campaign {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fffafd;
+  box-shadow: none;
+}
+
+.finance-client-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.finance-client-heading h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.finance-client-heading p {
+  margin: 5px 0 0;
+  font-size: 12px;
+}
+
+.finance-deadline-control,
+.finance-payment-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.finance-deadline-control label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.finance-deadline-control input,
+.payment-date-input {
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid #e9dce4;
+  border-radius: 9px;
+  background: var(--white);
+  color: #463743;
+  font: inherit;
+  font-size: 12px;
+}
+
+.finance-deadline-control .button,
+.finance-payment-actions .button {
+  padding: 9px 11px;
+  white-space: nowrap;
+}
+
+.finance-payment-table th,
+.finance-payment-table td {
+  vertical-align: middle;
+}
+
+.finance-payment-table td small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.payment-status {
+  display: inline-flex;
+  max-width: 220px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.status-paid {
+  background: #e7f6eb;
+  color: #28683a;
+}
+
+.status-pending {
+  background: #fff4d8;
+  color: #805a00;
+}
+
+.status-late {
+  background: #fde8e8;
+  color: #9b3535;
+}
+
+.status-no-deadline {
+  background: #f0eafa;
+  color: #65478a;
+}
+
+@media (max-width: 700px) {
+  .finance-client-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .finance-deadline-control {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .finance-payment-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
