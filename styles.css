@@ -1298,3 +1298,19 @@ button {
     grid-template-columns: 1fr;
   }
 }
+
+
+.connection-status {
+  margin: 12px 0;
+  padding: 11px 14px;
+  border: 1px solid #f1c97b;
+  border-radius: 12px;
+  background: #fff8e8;
+  color: #71500b;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.connection-status[hidden] {
+  display: none;
+}
