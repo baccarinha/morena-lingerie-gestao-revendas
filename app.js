@@ -1,9 +1,5 @@
 import { observeSession, login, resetPassword, logout } from './modules/auth.js';
 import { loadDashboard } from './modules/dashboard.js';
-import { renderCustomers } from './modules/customers.js';
-import { renderProducts } from './modules/products.js';
-import { renderSales } from './modules/sales.js';
-import { renderFinance } from './modules/finance.js';
 
 const app = document.querySelector('#app');
 
@@ -27,6 +23,18 @@ function showMessage(title, message) {
   document.querySelector('#dialog-message').textContent = message;
   document.querySelector('#message-dialog').showModal();
 }
+
+function refreshConnectionStatus() {
+  const notice = document.querySelector('#connection-status');
+  if (!notice) return;
+  notice.hidden = navigator.onLine;
+  notice.textContent = navigator.onLine
+    ? ''
+    : 'Sem internet. Leituras podem usar dados em cache; vendas e alterações de estoque precisam de conexão para proteger o saldo.';
+}
+
+window.addEventListener('online', refreshConnectionStatus);
+window.addEventListener('offline', refreshConnectionStatus);
 
 function renderLogin(message = '') {
   app.innerHTML = `
@@ -112,6 +120,7 @@ function dashboardMarkup(user) {
           <div class="topbar-main"><h1>Visão geral</h1><p>Acompanhe o resumo da sua revenda.</p></div>
           <span class="period-chip">● Este mês</span>
         </header>
+        <div id="connection-status" class="connection-status" role="status" hidden></div>
         <div id="dashboard-content"><p class="muted">Carregando dados do Firestore...</p></div>
       </main>
     </div>`;
@@ -123,7 +132,9 @@ function formatCurrency(value) {
 
 async function renderDashboard(user) {
   app.innerHTML = dashboardMarkup(user);
+  refreshConnectionStatus();
   let activeSection = 'dashboard';
+  let navigationId = 0;
   document.querySelector('#logout').addEventListener('click', async () => {
     try { await logout(); }
     catch (e) { showMessage('Erro ao sair', errorText(e.message)); }
@@ -136,6 +147,7 @@ async function renderDashboard(user) {
     button.addEventListener('click', async () => {
       const section = button.dataset.section;
       if (section === 'dashboard') {
+        navigationId += 1;
         await renderDashboard(user);
         return;
       }
@@ -158,17 +170,29 @@ async function renderDashboard(user) {
       document.querySelector('.topbar p').textContent = subtitles[section];
       document.querySelector('.period-chip').hidden = true;
       document.querySelector('#sidebar').classList.remove('open');
+      const currentNavigationId = ++navigationId;
+      const content = document.querySelector('#dashboard-content');
+      content.innerHTML = `<div class="panel empty-state">Abrindo ${escapeHtml(titles[section])}...</div>`;
       try {
         if (section === 'customers') {
-          await renderCustomers(user.uid, document.querySelector('#dashboard-content'));
+          const { renderCustomers } = await import('./modules/customers.js');
+          if (currentNavigationId !== navigationId) return;
+          await renderCustomers(user.uid, content);
         } else if (section === 'products') {
-          await renderProducts(user.uid, document.querySelector('#dashboard-content'));
+          const { renderProducts } = await import('./modules/products.js');
+          if (currentNavigationId !== navigationId) return;
+          await renderProducts(user.uid, content);
         } else if (section === 'sales') {
-          await renderSales(user.uid, document.querySelector('#dashboard-content'));
+          const { renderSales } = await import('./modules/sales.js');
+          if (currentNavigationId !== navigationId) return;
+          await renderSales(user.uid, content);
         } else {
-          await renderFinance(user.uid, document.querySelector('#dashboard-content'));
+          const { renderFinance } = await import('./modules/finance.js');
+          if (currentNavigationId !== navigationId) return;
+          await renderFinance(user.uid, content);
         }
       } catch (e) {
+        if (currentNavigationId !== navigationId) return;
         console.error(`Erro ao abrir ${section}:`, e);
         showMessage('Erro ao abrir a área', errorText(e.message));
       }
