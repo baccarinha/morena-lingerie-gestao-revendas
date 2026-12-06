@@ -12,6 +12,11 @@ import {
 const safe = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 }[char]));
+const normalizeSearch = value => String(value ?? '')
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLocaleLowerCase('pt-BR')
+  .trim();
 
 export async function renderCustomers(uid, container, onBack) {
   const customersRef = collection(db, `users/${uid}/customers`);
@@ -70,12 +75,19 @@ export async function renderCustomers(uid, container, onBack) {
   }
 
   function renderList() {
-    const term = search.value.trim().toLocaleLowerCase('pt-BR');
-    const shown = customers.filter(customer =>
-      [customer.name, customer.whatsapp].some(value =>
-        String(value || '').toLocaleLowerCase('pt-BR').includes(term)
-      )
-    );
+    const term = normalizeSearch(search.value);
+    const words = term.split(/\s+/).filter(Boolean);
+    const digits = String(search.value || '').replace(/\D/g, '');
+    const shown = customers.filter(customer => {
+      if (!term) return true;
+      const nameWords = normalizeSearch(customer.name).split(/\s+/).filter(Boolean);
+      const nameMatches = words.length > 0 && words.every(queryWord =>
+        nameWords.some(nameWord => nameWord.startsWith(queryWord))
+      );
+      const phoneDigits = String(customer.whatsapp || '').replace(/\D/g, '');
+      const phoneMatches = digits.length > 0 && phoneDigits.includes(digits);
+      return nameMatches || phoneMatches;
+    });
     count.textContent = `${customers.length} ${customers.length === 1 ? 'cliente cadastrado' : 'clientes cadastrados'}`;
     if (!shown.length) {
       list.innerHTML = `<div class="empty-state">${customers.length ? 'Nenhum cliente corresponde à busca.' : 'Nenhum cliente cadastrado ainda. Use “Adicionar cliente” para começar.'}</div>`;
