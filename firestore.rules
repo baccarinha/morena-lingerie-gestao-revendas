@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Substitua o placeholder pelo UID da proprietária no Firebase Authentication.
+    function isOwner() {
+      return request.auth != null
+        && request.auth.uid == 'COLE_AQUI_UID_DA_PROPRIETARIA';
+    }
+
+    // A proprietária só acessa os dados armazenados sob o próprio UID.
+    match /users/{userId} {
+      allow read, write: if isOwner() && request.auth.uid == userId;
+
+      // Inclui customers e as demais subcoleções dentro de users/{UID}.
+      match /{document=**} {
+        allow read, write: if isOwner() && request.auth.uid == userId;
+      }
+    }
+
+    // Bloqueia qualquer caminho não autorizado acima.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
